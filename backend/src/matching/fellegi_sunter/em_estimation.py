@@ -69,7 +69,7 @@ def estimate_m_u_probabilities(
                 gamma[i, j] = 0.0
             elif isinstance(v, bool):
                 gamma[i, j] = 1.0 if v else 0.0
-            elif isinstance(v, (int, float)):
+            elif isinstance(v, int | float):
                 gamma[i, j] = 1.0 if v >= agreement_threshold else 0.0
             else:
                 gamma[i, j] = 0.0

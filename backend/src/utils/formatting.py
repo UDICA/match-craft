@@ -116,7 +116,7 @@ def _similarity_level(
     ]:
         key = f"{column}{suffix}"
         val = features.get(key)
-        if val is not None and isinstance(val, (int, float)):
+        if val is not None and isinstance(val, int | float):
             if val >= 0.85:
                 return "high"
             if val >= 0.5:

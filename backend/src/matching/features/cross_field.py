@@ -46,7 +46,7 @@ def compute_cross_field_features(
         ]:
             key = f"{col}{suffix}"
             val = features.get(key)
-            if val is not None and isinstance(val, (int, float)):
+            if val is not None and isinstance(val, int | float):
                 has_any_score = True
                 if val < threshold:
                     all_above = False

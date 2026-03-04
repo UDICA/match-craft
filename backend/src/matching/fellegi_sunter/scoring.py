@@ -94,6 +94,6 @@ def _feature_agrees(
         return False
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         return float(value) >= threshold
     return False

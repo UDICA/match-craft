@@ -392,11 +392,11 @@ async def _run_phase1_pipeline(dataset_id: int) -> None:
                 # Convert numpy types to native Python for JSON serialization
                 clean_features = {}
                 for k, v in features_dict.items():
-                    if isinstance(v, (np.integer,)):
+                    if isinstance(v, np.integer):
                         clean_features[k] = int(v)
-                    elif isinstance(v, (np.floating,)):
+                    elif isinstance(v, np.floating):
                         clean_features[k] = float(v)
-                    elif isinstance(v, (np.bool_,)):
+                    elif isinstance(v, np.bool_):
                         clean_features[k] = bool(v)
                     else:
                         clean_features[k] = v
