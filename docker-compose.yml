@@ -1,0 +1,25 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads:/app/uploads
+      - db-data:/app/data
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///app/data/matchcraft.db
+      - UPLOAD_DIR=/app/uploads
+      - MAX_ROWS=5000
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  uploads:
+  db-data:
