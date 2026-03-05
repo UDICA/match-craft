@@ -68,7 +68,7 @@ async def test_profile_endpoint(client: AsyncClient):
     )
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
     upload_resp = await client.post("/datasets/upload", files=files)
-    dataset_id = upload_resp.json()["id"]
+    dataset_id = upload_resp.json()["dataset_id"]
 
     resp = await client.get(f"/datasets/{dataset_id}/profile")
     assert resp.status_code == 200

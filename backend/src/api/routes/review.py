@@ -1,17 +1,31 @@
-from fastapi import APIRouter, Depends
+import logging
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.schemas import LabelBatchRequest
+from src.data.ingestion import read_file
 from src.database import get_db
 from src.models import (
     CandidatePair,
+    Dataset,
     LabelDecision,
     LabelingSetEntry,
 )
-from src.utils.formatting import format_pair_for_review
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/datasets", tags=["review"])
+
+LABEL_TO_DECISION = {
+    "match": LabelDecision.SAME,
+    "non_match": LabelDecision.DIFFERENT,
+    "same": LabelDecision.SAME,
+    "different": LabelDecision.DIFFERENT,
+    "skip": LabelDecision.SKIP,
+}
 
 
 @router.get("/{dataset_id}/review")
@@ -19,7 +33,18 @@ async def get_review_pairs(
     dataset_id: int,
     db: AsyncSession = Depends(get_db),
 ):
-    """Get uncertain pairs for Phase 3 review."""
+    """Get uncertain pairs for Phase 3 review.
+
+    Returns a flat array of pair objects with actual record values,
+    matching the frontend PairForReview type.
+    """
+    # Load dataset and CSV
+    ds = await db.get(Dataset, dataset_id)
+    if not ds:
+        raise HTTPException(404, "Dataset not found")
+
+    df = read_file(Path(ds.filepath))
+
     # Get pairs classified as "possible" by the model
     stmt = select(CandidatePair).where(
         CandidatePair.dataset_id == dataset_id,
@@ -43,23 +68,24 @@ async def get_review_pairs(
     for pair in pairs:
         if pair.id in reviewed_pair_ids:
             continue
-        review_pairs.append(format_pair_for_review(
-            pair_id=pair.id,
-            record_a_idx=pair.record_a_idx,
-            record_b_idx=pair.record_b_idx,
-            features=pair.features or {},
-            score=pair.model_probability,
-            source="model_uncertain",
-            phase="review",
-        ))
 
-    return {
-        "dataset_id": dataset_id,
-        "total_uncertain": len(pairs),
-        "reviewed": len(reviewed_pair_ids),
-        "remaining": len(review_pairs),
-        "pairs": review_pairs,
-    }
+        record_a = _get_record_values(df, pair.record_a_idx)
+        record_b = _get_record_values(df, pair.record_b_idx)
+
+        review_pairs.append({
+            "pair_id": pair.id,
+            "record_a_idx": pair.record_a_idx,
+            "record_b_idx": pair.record_b_idx,
+            "record_a": record_a,
+            "record_b": record_b,
+            "features": pair.features or {},
+            "fs_score": pair.fs_score,
+            "fs_classification": pair.fs_classification,
+            "model_score": pair.model_probability,
+            "model_classification": pair.model_classification,
+        })
+
+    return review_pairs
 
 
 @router.post("/{dataset_id}/review")
@@ -96,7 +122,11 @@ async def submit_review(
         entry = entries.get(label.pair_id)
         if not entry:
             continue
-        decision = LabelDecision(label.decision.value)
+
+        decision = LABEL_TO_DECISION.get(label.label)
+        if decision is None:
+            continue
+
         await submit_label(db, entry.id, decision)
 
         # Update final classification on the pair
@@ -113,3 +143,14 @@ async def submit_review(
         labeled += 1
 
     return {"status": "ok", "labeled_count": labeled}
+
+
+def _get_record_values(df, idx: int) -> dict:
+    """Extract a record's values from the DataFrame as a flat dict."""
+    if idx < 0 or idx >= len(df):
+        return {}
+    row = df.iloc[idx]
+    return {
+        col: (str(val) if val is not None else None)
+        for col, val in row.items()
+    }

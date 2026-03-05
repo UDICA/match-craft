@@ -36,6 +36,7 @@ export function ScoreDistribution({
   distribution,
   title,
 }: ScoreDistributionProps) {
+  if (!distribution?.bins || !distribution?.counts) return null;
   const { bins, counts } = distribution;
 
   // Build chart data. Each entry represents one histogram bar.

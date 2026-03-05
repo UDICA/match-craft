@@ -76,3 +76,14 @@ coverage/
 # Worktrees
 .worktrees/
 worktrees/
+
+# Playwright / E2E test artifacts
+.playwright-mcp/
+*.png
+
+# SQLite WAL/SHM files
+*.db-shm
+*.db-wal
+
+# Vite cache
+.vite/

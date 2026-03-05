@@ -55,7 +55,7 @@ async def configure_matching(
     valid_cols = {
         cp.column_name for cp in dataset.column_profiles
     }
-    for cc in config.column_configs:
+    for cc in config.columns:
         if cc.column not in valid_cols:
             raise HTTPException(
                 400,
@@ -84,7 +84,7 @@ async def configure_matching(
 
     # Fill in default methods if not specified
     col_configs_dicts = []
-    for cc in config.column_configs:
+    for cc in config.columns:
         methods = cc.methods
         if not methods:
             cp = next(
@@ -143,15 +143,15 @@ async def configure_matching(
     await db.flush()
 
     return MatchConfigResponse(
-        id=dataset.match_config.id,
+        config_id=dataset.match_config.id,
         dataset_id=dataset_id,
-        column_configs=[
+        columns=[
             ColumnComparisonConfig(**c) for c in col_configs_dicts
         ],
         blocking_rules=[
             BlockingRuleConfig(**b) for b in blocking_dicts
         ],
-        created_at=dataset.match_config.created_at,
+        mode=dataset.mode.value,
     )
 
 

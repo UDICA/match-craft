@@ -27,13 +27,11 @@ interface SummaryCardData {
  * and how many pairs have been labeled so far.
  */
 export function ResultsSummary({ results }: ResultsSummaryProps) {
-  const {
-    total_pairs,
-    match_count,
-    non_match_count,
-    possible_count,
-    labeled_count,
-  } = results;
+  const total_pairs = results.total_pairs ?? 0;
+  const match_count = results.match_count ?? 0;
+  const non_match_count = results.non_match_count ?? 0;
+  const possible_count = results.possible_count ?? 0;
+  const labeled_count = results.labeled_count ?? 0;
 
   const pct = (n: number) =>
     total_pairs > 0 ? ((n / total_pairs) * 100).toFixed(1) + "%" : "0%";

@@ -19,21 +19,26 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useAppStore } from "@/hooks/useAppStore";
 import { getStatus } from "@/services/api";
-import type { ProcessingPhase } from "@/types";
+// Phase info uses string keys to handle all backend phases gracefully
 
 /** Readable labels and icons for each processing phase. */
 const PHASE_INFO: Record<
-  ProcessingPhase,
+  string,
   { label: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   blocking: { label: "Generating blocking keys", icon: Layers },
+  comparing: { label: "Computing comparison features", icon: GitCompareArrows },
   features: { label: "Computing comparison features", icon: GitCompareArrows },
   fellegi_sunter: { label: "Running Fellegi-Sunter scoring", icon: BarChart3 },
   classification: { label: "Classifying pairs", icon: Tags },
   labeling_set: { label: "Selecting labeling set", icon: Tags },
+  labeling_ready: { label: "Labeling set ready", icon: CheckCircle2 },
   training: { label: "Training model", icon: Cpu },
+  trained: { label: "Model trained", icon: CheckCircle2 },
   prediction: { label: "Generating predictions", icon: Cpu },
+  clustering: { label: "Clustering matches", icon: Layers },
   complete: { label: "Processing complete", icon: CheckCircle2 },
+  failed: { label: "Processing failed", icon: AlertCircle },
   error: { label: "Processing failed", icon: AlertCircle },
 };
 
@@ -50,6 +55,7 @@ export function ProgressView() {
   const setError = useAppStore((s) => s.setError);
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const errorCountRef = useRef(0);
 
   useEffect(() => {
     if (!datasetId) return;
@@ -57,9 +63,10 @@ export function ProgressView() {
     async function poll() {
       try {
         const result = await getStatus(datasetId!);
+        errorCountRef.current = 0; // Reset on success
         setProcessingStatus(result);
 
-        if (result.phase === "complete") {
+        if (result.phase === "complete" || result.phase === "labeling_ready") {
           if (intervalRef.current) {
             clearInterval(intervalRef.current);
             intervalRef.current = null;
@@ -68,20 +75,22 @@ export function ProgressView() {
           setTimeout(() => setStep("labeling"), 800);
         }
 
-        if (result.phase === "error") {
+        if (result.phase === "error" || result.phase === "failed") {
           if (intervalRef.current) {
             clearInterval(intervalRef.current);
             intervalRef.current = null;
           }
           setError(result.message);
         }
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to fetch status"
-        );
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
+      } catch {
+        // Tolerate transient errors — only give up after 5 consecutive failures
+        errorCountRef.current += 1;
+        if (errorCountRef.current >= 5) {
+          setError("Lost connection to server. Please try again.");
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
         }
       }
     }
@@ -99,11 +108,13 @@ export function ProgressView() {
   }, [datasetId, setProcessingStatus, setStep, setError]);
 
   const phase = status?.phase ?? "blocking";
-  const phaseInfo = PHASE_INFO[phase];
+  const phaseInfo = PHASE_INFO[phase] ?? PHASE_INFO.blocking;
   const PhaseIcon = phaseInfo.icon;
-  const progress = status?.progress ?? 0;
-  const isComplete = phase === "complete";
-  const isError = phase === "error";
+  const progressRaw = status?.progress ?? 0;
+  // Backend returns 0-1, UI needs 0-100
+  const progress = Math.round(progressRaw * 100);
+  const isComplete = phase === "complete" || phase === "labeling_ready";
+  const isError = phase === "error" || phase === "failed";
 
   return (
     <Card>

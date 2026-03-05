@@ -268,12 +268,23 @@ async def get_results(
             else:
                 fs_vs_model["unchanged"] += 1
 
+    # Count labeled entries
+    stmt_labeled = select(LabelingSetEntry).where(
+        LabelingSetEntry.dataset_id == dataset_id,
+        LabelingSetEntry.decision.isnot(None),
+    )
+    result = await db.execute(stmt_labeled)
+    labeled_count = len(list(result.scalars().all()))
+
     return ResultsSummaryResponse(
         dataset_id=dataset_id,
         match_count=match_count,
         possible_count=possible_count,
         non_match_count=non_match_count,
         total_candidate_pairs=len(pairs),
+        total_pairs=len(pairs),
+        labeled_count=labeled_count,
+        model_trained=latest_model is not None,
         fs_score_distribution=fs_dist,
         model_score_distribution=model_dist,
         feature_importances=importances,

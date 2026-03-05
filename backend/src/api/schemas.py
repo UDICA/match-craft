@@ -1,4 +1,3 @@
-from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -44,8 +43,17 @@ class ExportTypeEnum(StrEnum):
 # ── Dataset ────────────────────────────────────────────────────────────────────
 
 
+class ValidationResultResponse(BaseModel):
+    is_valid: bool
+    row_count: int
+    exceeds_limit: bool
+    empty_columns: list[str]
+    constant_columns: list[str]
+    warnings: list[str]
+
+
 class DatasetUploadResponse(BaseModel):
-    id: int
+    dataset_id: int
     name: str
     filename: str
     mode: DatasetModeEnum
@@ -56,6 +64,8 @@ class DatasetUploadResponse(BaseModel):
     secondary_row_count: int | None = None
     column_count: int
     columns: list[str]
+    profiles: list["ColumnProfileResponse"] = Field(default_factory=list)
+    validation: ValidationResultResponse | None = None
 
 
 class DatabaseConnectRequest(BaseModel):
@@ -114,16 +124,17 @@ class BlockingRuleConfig(BaseModel):
 
 
 class MatchConfigRequest(BaseModel):
-    column_configs: list[ColumnComparisonConfig]
+    columns: list[ColumnComparisonConfig]
     blocking_rules: list[BlockingRuleConfig] = Field(default_factory=list)
+    mode: DatasetModeEnum | None = None
 
 
 class MatchConfigResponse(BaseModel):
-    id: int
+    config_id: int
     dataset_id: int
-    column_configs: list[ColumnComparisonConfig]
+    columns: list[ColumnComparisonConfig]
     blocking_rules: list[BlockingRuleConfig]
-    created_at: datetime
+    mode: str | None = None
 
 
 # ── Processing Status ──────────────────────────────────────────────────────────
@@ -170,7 +181,9 @@ class PairForReview(BaseModel):
 
 class LabelSubmission(BaseModel):
     pair_id: int
-    decision: LabelDecisionEnum
+    label: str = Field(
+        description="Label for this pair: match/non_match/skip (or same/different/skip)",
+    )
 
 
 class LabelBatchRequest(BaseModel):
@@ -220,6 +233,9 @@ class ResultsSummaryResponse(BaseModel):
     possible_count: int
     non_match_count: int
     total_candidate_pairs: int
+    total_pairs: int = 0
+    labeled_count: int = 0
+    model_trained: bool = False
     fs_score_distribution: list[ScoreDistributionBin] = Field(default_factory=list)
     model_score_distribution: list[ScoreDistributionBin] = Field(default_factory=list)
     feature_importances: list[FeatureImportanceItem] = Field(default_factory=list)

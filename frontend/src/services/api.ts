@@ -103,8 +103,34 @@ export async function retrainModel(datasetId: number) {
   });
 }
 
-export async function getResults(datasetId: number) {
-  return request<ResultsSummary>(`/datasets/${datasetId}/results`);
+export async function getResults(datasetId: number): Promise<ResultsSummary> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw: any = await request<unknown>(`/datasets/${datasetId}/results`);
+
+  // Transform backend ScoreDistributionBin[] to frontend {bins, counts}
+  const transformDist = (
+    bins?: { bin_start: number; bin_end: number; count: number }[],
+  ) => {
+    if (!bins || bins.length === 0) return undefined;
+    return {
+      bins: [...bins.map((b) => b.bin_start), bins[bins.length - 1].bin_end],
+      counts: bins.map((b) => b.count),
+    };
+  };
+
+  return {
+    total_pairs: raw.total_pairs ?? raw.total_candidate_pairs ?? 0,
+    match_count: raw.match_count ?? 0,
+    non_match_count: raw.non_match_count ?? 0,
+    possible_count: raw.possible_count ?? 0,
+    labeled_count: raw.labeled_count ?? 0,
+    model_trained: raw.model_trained ?? false,
+    fs_score_distribution: transformDist(raw.fs_score_distribution),
+    model_score_distribution: transformDist(raw.model_score_distribution),
+    feature_importances: raw.feature_importances,
+    model_metrics: raw.model_metrics,
+    fs_vs_model_changes: raw.fs_vs_model_changes,
+  };
 }
 
 /* ---------- Review ---------- */

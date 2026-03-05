@@ -284,9 +284,9 @@ export default function App() {
                     title="Model Score Distribution"
                   />
                 )}
-                {trainingResult && (
+                {(trainingResult?.feature_importance ?? results.feature_importances)?.length && (
                   <FeatureImportance
-                    features={trainingResult.feature_importance}
+                    features={trainingResult?.feature_importance ?? results.feature_importances ?? []}
                   />
                 )}
               </div>

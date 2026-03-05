@@ -10,6 +10,7 @@ from src.api.schemas import (
     DatasetProfileResponse,
     DatasetUploadResponse,
     SemanticTypeEnum,
+    ValidationResultResponse,
 )
 from src.data.ingestion import ingest_file
 from src.data.profiler import DEFAULT_METHODS, profile_columns
@@ -119,8 +120,30 @@ async def upload_dataset(
 
     all_columns = list(df.columns) + secondary_columns
 
+    # Build profile responses for the upload response
+    profile_responses = [
+        ColumnProfileResponse(
+            column_name=p.column_name,
+            semantic_type=SemanticTypeEnum(p.semantic_type.value),
+            null_count=p.null_count,
+            unique_count=p.unique_count,
+            avg_length=p.avg_length,
+            sample_values=p.sample_values,
+        )
+        for p in profiles
+    ]
+
+    validation_response = ValidationResultResponse(
+        is_valid=validation.is_valid,
+        row_count=validation.row_count,
+        exceeds_limit=validation.exceeds_limit,
+        empty_columns=validation.empty_columns,
+        constant_columns=validation.constant_columns,
+        warnings=validation.warnings,
+    )
+
     return DatasetUploadResponse(
-        id=dataset.id,
+        dataset_id=dataset.id,
         name=dataset.name,
         filename=dataset.filename,
         mode=DatasetModeEnum(dataset.mode.value),
@@ -131,6 +154,8 @@ async def upload_dataset(
         secondary_row_count=dataset.secondary_row_count,
         column_count=len(all_columns),
         columns=all_columns,
+        profiles=profile_responses,
+        validation=validation_response,
     )
 
 

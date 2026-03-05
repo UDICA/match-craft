@@ -88,13 +88,18 @@ export interface MatchConfigResponse {
 /** Processing status phases. */
 export type ProcessingPhase =
   | "blocking"
+  | "comparing"
   | "features"
   | "fellegi_sunter"
   | "classification"
   | "labeling_set"
+  | "labeling_ready"
   | "training"
+  | "trained"
   | "prediction"
+  | "clustering"
   | "complete"
+  | "failed"
   | "error";
 
 /** Processing status. */
@@ -160,6 +165,9 @@ export interface ResultsSummary {
   model_trained: boolean;
   fs_score_distribution?: ScoreDistribution;
   model_score_distribution?: ScoreDistribution;
+  feature_importances?: FeatureImportance[];
+  model_metrics?: Record<string, number | null>;
+  fs_vs_model_changes?: Record<string, number>;
 }
 
 export interface ScoreDistribution {
